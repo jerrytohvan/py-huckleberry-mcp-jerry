@@ -160,6 +160,68 @@ async def test_log_breastfeeding_left_only(mock_api):
         assert result["last_side"] == "left"
 
 
+def _firestore_nursing_writes(mock_api):
+    """Return the interval document and last-nursing summary written to Firestore."""
+    feed_ref = mock_api._get_firestore_client.return_value.collection.return_value.document.return_value
+    interval = feed_ref.collection.return_value.document.return_value.set.call_args.args[0]
+    last_nursing = feed_ref.update.call_args.args[0]["prefs.lastNursing"]
+    return interval, last_nursing
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "duration_args, expected_seconds, expected_minutes",
+    [
+        (
+            {"left_duration_minutes": 10, "right_duration_minutes": 15},
+            (600, 900),
+            (10, 15, 25),
+        ),
+        (
+            {"end_time": "2024-01-01T14:01:00Z", "last_side": "left"},
+            (60, 0),
+            (1, 0, 1),
+        ),
+        (
+            {"left_duration_minutes": 1},
+            (60, 0),
+            (1, 0, 1),
+        ),
+        (
+            {"right_duration_minutes": 1},
+            (0, 60),
+            (0, 1, 1),
+        ),
+    ],
+)
+async def test_log_breastfeeding_writes_seconds_to_firestore(
+    mock_api, duration_args, expected_seconds, expected_minutes
+):
+    """Firestore nursing durations are seconds; tool inputs and returns stay in minutes."""
+    with patch("huckleberry_mcp.tools.feeding.get_authenticated_api", return_value=mock_api), \
+         patch("huckleberry_mcp.tools.children.get_authenticated_api", return_value=mock_api):
+
+        result = await feeding.log_breastfeeding(
+            "child1",
+            start_time="2024-01-01T14:00:00Z",
+            **duration_args,
+        )
+
+        interval, last_nursing = _firestore_nursing_writes(mock_api)
+        left_seconds, right_seconds = expected_seconds
+        left_minutes, right_minutes, total_minutes = expected_minutes
+
+        assert interval["leftDuration"] == left_seconds
+        assert interval["rightDuration"] == right_seconds
+        assert last_nursing["leftDuration"] == left_seconds
+        assert last_nursing["rightDuration"] == right_seconds
+        assert last_nursing["duration"] == left_seconds + right_seconds
+
+        assert result["left_duration_minutes"] == left_minutes
+        assert result["right_duration_minutes"] == right_minutes
+        assert result["total_duration_minutes"] == total_minutes
+
+
 @pytest.mark.asyncio
 async def test_log_breastfeeding_no_duration_or_end_time(mock_api):
     """Test logging breastfeeding without duration or end_time raises error."""

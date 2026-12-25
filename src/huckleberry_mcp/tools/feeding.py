@@ -229,6 +229,10 @@ async def log_breastfeeding(
                 # Default to whichever side has more duration
                 last_side = "right" if right_duration >= left_duration else "left"
 
+        # Huckleberry stores nursing durations in seconds (same unit as complete_feeding).
+        left_duration_sec = left_duration * 60
+        right_duration_sec = right_duration * 60
+
         # Access Firestore client directly (following library's internal pattern)
         client = api._get_firestore_client()
         feed_ref = client.collection("feed").document(child_uid)
@@ -243,8 +247,8 @@ async def log_breastfeeding(
             "start": start_timestamp,
             "lastSide": last_side,
             "lastUpdated": current_time,
-            "leftDuration": left_duration,
-            "rightDuration": right_duration,
+            "leftDuration": left_duration_sec,
+            "rightDuration": right_duration_sec,
             "offset": api._get_timezone_offset_minutes(),
             "end_offset": api._get_timezone_offset_minutes(),
         }
@@ -254,13 +258,14 @@ async def log_breastfeeding(
 
         # Update prefs.lastNursing and prefs.lastSide (matching complete_feeding behavior)
         total_duration = left_duration + right_duration
+        total_duration_sec = left_duration_sec + right_duration_sec
 
         last_nursing_data = {
             "mode": "breast",
             "start": start_timestamp,
-            "duration": total_duration,
-            "leftDuration": left_duration,
-            "rightDuration": right_duration,
+            "duration": total_duration_sec,
+            "leftDuration": left_duration_sec,
+            "rightDuration": right_duration_sec,
             "offset": api._get_timezone_offset_minutes(),
         }
 
