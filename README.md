@@ -428,8 +428,8 @@ uv run pytest tests/ --cov=huckleberry_mcp --cov-report=html
 ### Dependencies
 
 - `fastmcp>=2.0.0,<3.0.0` - FastMCP framework for MCP server implementation
-- `huckleberry-api>=0.1.0` - Huckleberry API client library
-- `python-dotenv>=1.0.0` - Environment variable management
+- `huckleberry-api>=0.1.0,<0.2.0` - Huckleberry API client library (0.1.x sync API)
+- `python-dotenv>=1.2.2` - Environment variable management
 
 ## Implementation Notes
 
